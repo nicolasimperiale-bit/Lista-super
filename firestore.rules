@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo estas cuentas de Google pueden leer y escribir la lista.
+    function autorizado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'TU_EMAIL@gmail.com',
+          'EMAIL_DE_BELEN@gmail.com'
+        ];
+    }
+    match /app/{documento} {
+      allow read, write: if autorizado();
+    }
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

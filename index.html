@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista del súper</title>
+<link rel="manifest" href="manifest.json">
+<script src="firebase-config.js"></script>
+<meta name="theme-color" content="#1f7a4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday tool, calm and quick to use with one hand in a supermarket aisle
+   IDEA a market shopping list: one sheet per shop, a stack of tabs, ticks as you go
+   PICTURE the live list itself, grouped by shop and aisle, large tappable rows
+   COLOUR fresh-produce green band, white ground, tomato red as the sharp accent; deep green night
+   TYPE Archivo 800 for titles + Inter for text
+   LAYOUT green title band, sticky shop tabs and mode switch, one column list below; same on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#12261a,#e8f1eb);--mute:light-dark(#5a6b60,#9db0a4);--line:light-dark(#e2e9e4,#213128);--soft:light-dark(#f1f6f2,#14201a);--g:light-dark(#1f7a4d,#3daa70);--band:light-dark(#1f7a4d,#123b27);--red:#e5452b;--sheet:light-dark(#ffffff,#121d17)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:var(--band);color:#fff;padding:22px max(16px,5vw) 18px}
+.top .in{max-width:760px;margin:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:800 clamp(30px,7vw,42px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0}
+.sum{margin:4px 0 0;opacity:.9}
+#sync{font-size:13px;opacity:.85;white-space:nowrap}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{max-width:760px;margin:auto;padding:10px 16px}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;white-space:nowrap}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab b{font-weight:600;font-size:13px;opacity:.7}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c,var(--mute));flex:none}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px;background:var(--soft);border-radius:14px;padding:4px}
+.modes button{height:42px;border:0;border-radius:10px;background:transparent;font-weight:600;color:var(--mute)}
+.modes button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.modes button[data-mode=shop][aria-selected=true]{background:var(--g);color:#fff}
+main{max-width:760px;margin:auto;padding:14px 16px 140px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.warn{color:var(--red)}
+form.qa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input[type=text],input[type=search],select{height:48px;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
+input:focus,select:focus{border-color:var(--g);outline:none}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sug:empty{display:none}
+.chip{height:38px;padding:0 12px;border-radius:19px;border:1.5px dashed var(--g);background:transparent;color:var(--g);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.grp{margin-top:22px}
+.grp h3{display:flex;align-items:center;gap:10px;margin:0 0 4px;font:700 19px/1.2 Archivo,sans-serif}
+.grp h3 small{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:auto}
+.grp h4{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--mute)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:58px;border-bottom:1px solid var(--line)}
+.nm{background:none;border:0;padding:8px 0;text-align:left}
+.nm span{display:block;font-weight:500}
+.nm small{display:block;color:var(--mute);font-size:13px}
+.qty{display:flex;align-items:center;gap:2px}
+.qty b{min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.ib{width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);font-size:20px;line-height:1;display:grid;place-items:center}
+.ib.x{background:transparent;color:var(--mute);font-size:24px}
+.chk{width:30px;height:30px;border-radius:9px;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;color:#fff;font-weight:800}
+.chk[aria-pressed=true]{background:var(--g);border-color:var(--g)}
+.star{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--line)}
+.star[aria-pressed=true]{color:#f0a400}
+.empty{background:var(--soft);border-radius:18px;padding:24px;margin-top:16px}
+.empty h2{font:800 26px/1.1 Archivo,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+.empty p{margin:0 0 14px;color:var(--mute)}
+.prog{margin-top:6px}
+.prog .t{display:flex;justify-content:space-between;font-weight:600}
+.prog .tr{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin-top:6px}
+.prog .tr i{display:block;height:100%;background:var(--g);transition:width .3s}
+.srow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:18px;font-weight:500}
+.srow .c{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--g);flex:none;display:grid;place-items:center;color:#fff;font-size:16px}
+.srow .q{margin-left:auto;color:var(--mute);font-size:15px;white-space:nowrap}
+.srow.ok{color:var(--mute);text-decoration:line-through}
+.srow.ok .c{background:var(--g)}
+.cart{margin-top:26px;border-top:3px solid var(--g);padding-top:6px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.dock .in{max-width:728px;margin:auto;display:flex;gap:8px}
+.dock .btn{flex:1}
+.ov{position:fixed;inset:0;z-index:20;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.ov[hidden]{display:none}
+.sheet{background:var(--sheet);width:100%;max-width:540px;max-height:88svh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{font:800 24px/1.1 Archivo,sans-serif;margin:0 0 14px}
+.fld{display:block;margin-bottom:12px}
+.fld>span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.cb{display:flex;align-items:center;gap:10px;min-height:44px}
+.cb input{width:22px;height:22px;accent-color:var(--g)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.acts .sp{flex:1}
+.srow2{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin-bottom:8px}
+.sw{width:44px;height:44px;border-radius:12px;border:0;background:var(--c)}
+.al{display:flex;align-items:center;gap:6px;min-height:50px;border-bottom:1px solid var(--line)}
+.al span{flex:1}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:light-dark(#12261a,#e8f1eb);color:light-dark(#fff,#12261a);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);box-shadow:0 6px 20px #0003}
+#toast[hidden]{display:none}
+#toast button{background:none;border:0;color:#7fe0a8;font-weight:700;height:40px;padding:0 10px;white-space:nowrap}
+:root[data-theme=dark] #toast button{color:var(--g)}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div><h1>Lista del súper</h1><p class="sum" id="sum">Cargando…</p></div>
+  <span id="sync"></span>
+</div></header>
+<div class="bar"><div class="in">
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Supermercados"></nav>
+  <div class="modes" role="tablist" aria-label="Vista">
+    <button type="button" data-mode="list" role="tab">Lista</button>
+    <button type="button" data-mode="repo" role="tab">Repositorio</button>
+    <button type="button" data-mode="shop" role="tab">Comprando</button>
+  </div>
+</div></div>
+<main id="view"><p class="note">Cargando tu lista…</p></main>
+<div id="dock"></div>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button type="button" id="tbtn"></button></div>
+<script>
+{
+const CATS=[
+ ['fruta','Frutas y verduras',['manzana','platano','tomate','lechuga','cebolla','ajo','patata','zanahoria','naranja','limon','fresa','pimiento','calabacin','pepino','aguacate','fruta','verdura','uva','pera','espinaca','brocoli','kiwi','melon','sandia','champinon','mandarina','berenjena','perejil','cilantro','rucula','canonigo','mango','pina']],
+ ['carne','Carne y charcutería',['pollo','ternera','cerdo','carne','jamon','pavo','chorizo','salchich','hamburguesa','lomo','bacon','fiambre','pechuga','solomillo','costilla','picada','embutido']],
+ ['pescado','Pescado',['salmon','merluza','gamba','langostino','pescado','dorada','lubina','bacalao','calamar','boqueron','sardina','mejillon','pulpo','emperador']],
+ ['lacteos','Lácteos y huevos',['leche','yogur','queso','mantequilla','nata','huevo','kefir','batido']],
+ ['pan','Panadería',['pan','barra','tostada','croissant','bolleria','tortilla de trigo','wrap']],
+ ['despensa','Despensa',['arroz','pasta','macarron','espagueti','aceite','vinagre','sal','azucar','harina','garbanzo','lenteja','alubia','atun','tomate frito','cafe','te ','cacao','cereal','avena','galleta','conserva','especia','miel','mermelada','frutos secos','nuez','almendra','caldo','salsa','mayonesa','ketchup','chocolate','proteina']],
+ ['bebidas','Bebidas',['agua','cerveza','vino','zumo','refresco','coca','tonica','gaseosa','bebida']],
+ ['congelados','Congelados',['congelad','helado','pizza','hielo']],
+ ['limpieza','Limpieza y hogar',['detergente','lavavajillas','lejia','fregasuelos','papel de cocina','papel cocina','bolsas','suavizante','estropajo','papel higienico','limpia','bayeta','servilleta','aluminio','film']],
+ ['higiene','Higiene y cuidado',['champu','gel','pasta de dientes','dentifrico','desodorante','cepillo','compresa','crema','colutorio','maquinilla','toallita','algodon']],
+ ['otros','Otros',[]]
+];
+const CK=CATS.map(c=>c[0]);
+const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]]));
+const COLORS=['#1f7a4d','#e5452b','#2f6fdb','#e0a100','#8a4fd1','#0f9fa8','#d9548f','#7a5a32'];
+const COMMON=['Mercadona','Lidl','Carrefour','Dia','Aldi','Alcampo','Eroski','Hipercor','Mercado'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem('super-'+k);localStorage.setItem('super-'+k,v)}catch(e){return null}};
+
+let S={stores:[],products:[],list:{}};
+const UI={tab:ls('tab')||'all',mode:ls('mode')||'list',q:'',loaded:false};
+let db=null,ro=false,syncTxt='';
+const dirty={catalog:false,list:false},remote={catalog:null,list:null};
+let writing=false,wTimer=null,loadTimer=null;
+
+const guess=name=>{const n=' '+norm(name)+' ';let best='otros',len=0;for(const [k,,kw] of CATS)for(const w of kw)if(n.includes(w)&&w.length>len){best=k;len=w.length}return best};
+const store=id=>S.stores.find(s=>s.id===id);
+const prod=id=>S.products.find(p=>p.id===id);
+const color=id=>store(id)?.color||'#8b998f';
+const sname=id=>store(id)?.name||'Cualquier súper';
+const catOrder=sid=>{const o=(store(sid)?.order||[]).filter(c=>CK.includes(c));return [...o,...CK.filter(c=>!o.includes(c))]};
+const inScope=p=>UI.tab==='all'||p.store===UI.tab;
+const listRows=()=>Object.keys(S.list).map(id=>({p:prod(id),it:S.list[id]})).filter(x=>x.p&&inScope(x.p));
+const sortRows=(rows,sid)=>{const o=catOrder(sid);return rows.sort((a,b)=>(o.indexOf(a.p.cat)-o.indexOf(b.p.cat))||a.p.name.localeCompare(b.p.name,'es'))};
+
+function groups(rows){
+  if(UI.tab==='all'){
+    const keys=[...S.stores.map(s=>s.id),''];
+    return keys.map(k=>({k,title:k?sname(k):'Cualquier súper',c:color(k),rows:sortRows(rows.filter(r=>(store(r.p.store)?r.p.store:'')===k),k),byCat:false})).filter(g=>g.rows.length);
+  }
+  return catOrder(UI.tab).map(c=>({k:c,title:CN[c],rows:rows.filter(r=>(CK.includes(r.p.cat)?r.p.cat:'otros')===c).sort((a,b)=>a.p.name.localeCompare(b.p.name,'es')),byCat:true})).filter(g=>g.rows.length);
+}
+
+/* ---------- saving ---------- */
+function save(k){
+  dirty[k]=true;
+  if(!db){try{ls('state',JSON.stringify(S))}catch(e){}dirty[k]=false;return}
+  if(ro)return;
+  setSync('Guardando…');clearTimeout(wTimer);wTimer=setTimeout(flush,450);
+}
+async function flush(){
+  if(writing||!db)return;writing=true;let cur=null;
+  try{
+    for(const k of ['catalog','list'])if(dirty[k]){dirty[k]=false;cur=k;
+      const body=k==='catalog'?{stores:S.stores,products:S.products}:{items:S.list};
+      await db.doc('app/'+k).set(clone(body));}
+    setSync('Sincronizado');
+  }catch(e){
+    const c=e&&e.code;
+    if(c==='invalid_argument'||c==='not_granted'||c==='permission-denied'){ro=true;setSync('Solo lectura');if(c==='permission-denied')toast('Esta cuenta no tiene permiso para guardar')}
+    else if(c==='quota_exceeded'){setSync('Sin espacio');toast('No se pudo guardar: el almacenamiento está lleno')}
+    else{if(cur)dirty[cur]=true;setSync('Sin conexión, reintentando…');writing=false;clearTimeout(wTimer);wTimer=setTimeout(flush,2000+Math.random()*1500);return}
+  }
+  writing=false;
+  if(!ro&&(dirty.catalog||dirty.list)){clearTimeout(wTimer);wTimer=setTimeout(flush,450)}
+  else for(const k of ['catalog','list'])if(remote[k])apply(k);
+}
+let seeded=false;
+function onRemote(k,snap){
+  if(FB&&k==='catalog'&&!snap.exists&&!snap.metadata.fromCache&&!seeded){seeded=true;fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)&&!S.products.length){S.stores=j.stores||[];S.products=j.products;save('catalog');render()}}).catch(()=>{})}
+  remote[k]=snap;if(!dirty[k]&&!writing)apply(k)}
+function apply(k){
+  const snap=remote[k];if(!snap)return;remote[k]=null;
+  const d=snap.exists?clone(snap.data()||{}):{};
+  if(k==='catalog'){S.stores=Array.isArray(d.stores)?d.stores.filter(s=>s&&s.id):[];S.products=Array.isArray(d.products)?d.products.filter(p=>p&&p.id&&p.name):[]}
+  else S.list=d.items&&typeof d.items==='object'&&!Array.isArray(d.items)?d.items:{};
+  if(!snap.metadata.fromCache){clearTimeout(loadTimer);if(!dirty.catalog&&!dirty.list)setSync('Sincronizado')}
+  UI.loaded=true;render();
+}
+function setSync(t){syncTxt=t;const el=$('#sync');if(el)el.textContent=t}
+
+/* ---------- render ---------- */
+function render(){
+  const a=document.activeElement,aid=a&&a.id,av=a&&a.value,as=a&&a.selectionStart;
+  if(UI.tab!=='all'&&!store(UI.tab))UI.tab='all';
+  const pend=Object.keys(S.list).filter(id=>prod(id)&&!S.list[id].done);
+  const used=new Set(pend.map(id=>prod(id).store).filter(Boolean));
+  $('#sum').textContent=UI.loaded?(pend.length?`${pend.length} ${pend.length===1?'producto':'productos'} por comprar · ${used.size} ${used.size===1?'súper':'súpers'}`:'Lista vacía'):'Cargando…';
+  const cnt=sid=>pend.filter(id=>sid==='all'||prod(id).store===sid).length;
+  $('#tabs').innerHTML=`<button type="button" class="tab" role="tab" data-tab="all" aria-selected="${UI.tab==='all'}">Todos <b>${cnt('all')}</b></button>`+
+    S.stores.map(s=>`<button type="button" class="tab" role="tab" data-tab="${esc(s.id)}" aria-selected="${UI.tab===s.id}"><i class="dot" style="--c:${esc(s.color)}"></i>${esc(s.name)} <b>${cnt(s.id)}</b></button>`).join('')+
+    `<button type="button" class="tab" data-act="stores" aria-label="Gestionar supermercados">+ Súper</button>`;
+  document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===UI.mode));
+  const v=$('#view');$('#dock').innerHTML='';
+  if(UI.needLogin){v.innerHTML=`<section class="empty"><h2>Entra para ver la lista</h2><p>La lista es compartida: usa la cuenta de Google que está autorizada.</p><button type="button" class="btn pri" data-act="login">Entrar con Google</button></section>`;return}
+  if(!UI.loaded){v.innerHTML='<p class="note">Cargando tu lista…</p>';return}
+  if(!S.stores.length&&!S.products.length){v.innerHTML=onboard();return}
+  v.innerHTML=UI.mode==='repo'?repoView():UI.mode==='shop'?shopView():listView();
+  if(aid){const el=document.getElementById(aid);if(el&&el!==document.activeElement){el.focus();if(av!=null&&'value' in el){el.value=av;try{el.setSelectionRange(as,as)}catch(e){}}}}
+  if(aid==='qaIn')renderSug();
+}
+function onboard(){
+  return `<section class="empty"><h2>Empieza por tus supermercados</h2><p>Añade los súpers a los que vas. Cada uno tendrá su pestaña, y la pestaña «Todos» te muestra la lista entera.</p>
+  <div class="sug">${COMMON.map(n=>`<button type="button" class="chip" data-act="addStore" data-name="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>
+  <div class="tools"><button type="button" class="btn" data-act="stores">Otro súper…</button></div></section>`;
+}
+function itemRow(r){
+  const meta=UI.tab==='all'?CN[r.p.cat]||'Otros':(r.p.staple?'Habitual':'');
+  return `<div class="row" data-id="${esc(r.p.id)}"><i class="dot" style="--c:${esc(color(r.p.store))}"></i>
+  <button type="button" class="nm" data-act="edit"><span>${esc(r.p.name)}</span>${meta?`<small>${esc(meta)}</small>`:''}</button>
+  <div class="qty"><button type="button" class="ib" data-act="dec" aria-label="Menos">−</button><b>${Math.max(1,+r.it.qty||1)}</b><button type="button" class="ib" data-act="inc" aria-label="Más">+</button></div>
+  <button type="button" class="ib x" data-act="rm" aria-label="Quitar de la lista">×</button></div>`;
+}
+function grpHtml(g,rowFn){
+  return `<section class="grp"><h3>${g.c?`<i class="dot" style="--c:${esc(g.c)}"></i>`:''}${esc(g.title)}<small>${g.rows.length}</small></h3>${g.rows.map(rowFn).join('')}</section>`;
+}
+function staplesMissing(){return S.products.filter(p=>p.staple&&inScope(p)&&!S.list[p.id])}
+function listView(){
+  const rows=listRows(),st=staplesMissing();
+  const where=UI.tab==='all'?'':` en ${sname(UI.tab)}`;
+  return `<form class="qa" id="qa"><input type="text" id="qaIn" placeholder="Añadir producto${esc(where)}…" autocomplete="off" enterkeyhint="done"><button class="btn pri">Añadir</button></form>
+  <div class="sug" id="sug"></div>
+  <div class="tools">${st.length?`<button type="button" class="btn" data-act="staples">★ Añadir habituales (${st.length})</button>`:''}${rows.length?`<button type="button" class="btn warn" data-act="clear">Vaciar${esc(where)}</button>`:''}</div>
+  ${rows.length?groups(rows).map(g=>grpHtml(g,itemRow)).join(''):`<div class="empty"><h2>Nada por aquí</h2><p>Escribe arriba, toca «Añadir habituales» o marca productos en el Repositorio.</p></div>`}`;
+}
+function renderSug(){
+  const el=$('#sug'),inp=$('#qaIn');if(!el||!inp)return;
+  const q=norm(inp.value);
+  if(!q){el.innerHTML='';return}
+  const m=S.products.filter(p=>!S.list[p.id]&&norm(p.name).includes(q)).sort((a,b)=>(inScope(b)-inScope(a))||a.name.localeCompare(b.name,'es')).slice(0,6);
+  el.innerHTML=m.map(p=>`<button type="button" class="chip" data-act="sug" data-id="${esc(p.id)}"><i class="dot" style="--c:${esc(color(p.store))}"></i>${esc(p.name)}</button>`).join('');
+}
+function repoRow(r){
+  const p=r.p,on=!!S.list[p.id];
+  return `<div class="row" data-id="${esc(p.id)}"><button type="button" class="chk" data-act="tog" aria-pressed="${on}" aria-label="En la lista">${on?'✓':''}</button>
+  <button type="button" class="nm" data-act="edit"><span>${esc(p.name)}</span><small>${esc(UI.tab==='all'?CN[p.cat]||'Otros':sname(p.store))}</small></button>
+  <button type="button" class="star" data-act="star" aria-pressed="${!!p.staple}" aria-label="Habitual">★</button><span></span></div>`;
+}
+function repoView(){
+  const q=norm(UI.q);
+  const rows=S.products.filter(p=>inScope(p)&&(!q||norm(p.name).includes(q))).map(p=>({p,it:S.list[p.id]}));
+  return `<form class="qa" id="rq"><input type="search" id="repoQ" placeholder="Buscar en el repositorio" value="${esc(UI.q)}" autocomplete="off"><button type="button" class="btn pri" data-act="new">Nuevo</button></form>
+  <p class="note">Marca ✓ para añadir a la lista de esta semana. ★ = lo compras casi siempre (se carga con «Añadir habituales»).</p>
+  ${rows.length?groups(rows).map(g=>grpHtml(g,repoRow)).join(''):`<div class="empty"><h2>${q?'Sin resultados':'Repositorio vacío'}</h2><p>${q?'Prueba con otra palabra o créalo con «Nuevo».':'Todo lo que añadas a la lista se guarda aquí para las próximas semanas.'}</p></div>`}`;
+}
+function shopRow(r){
+  const ok=!!r.it.done,q=Math.max(1,+r.it.qty||1);
+  return `<button type="button" class="srow${ok?' ok':''}" data-act="done" data-id="${esc(r.p.id)}" aria-pressed="${ok}"><span class="c">${ok?'✓':''}</span><span>${esc(r.p.name)}</span><span class="q">${q>1?'× '+q:''}</span></button>`;
+}
+function shopView(){
+  const rows=listRows(),todo=rows.filter(r=>!r.it.done),done=rows.filter(r=>r.it.done);
+  const pct=rows.length?Math.round(done.length/rows.length*100):0;
+  if(!rows.length)return `<div class="empty"><h2>Nada que comprar${UI.tab==='all'?'':' en '+esc(sname(UI.tab))}</h2><p>Añade productos en la pestaña Lista.</p></div>`;
+  const gs=groups(todo);
+  let html=`<div class="prog"><div class="t"><span>${done.length} de ${rows.length} en el carro</span><span>${pct}%</span></div><div class="tr"><i style="width:${pct}%"></i></div></div>`;
+  if(UI.tab==='all'&&S.stores.length>1)html+=`<p class="note">Consejo: elige la pestaña de un súper para recorrerlo por pasillos.</p>`;
+  html+=gs.map(g=>{
+    if(g.byCat)return `<section class="grp"><h3>${esc(g.title)}<small>${g.rows.length}</small></h3>${g.rows.map(shopRow).join('')}</section>`;
+    let last='';
+    return `<section class="grp"><h3><i class="dot" style="--c:${esc(g.c)}"></i>${esc(g.title)}<small>${g.rows.length}</small></h3>${g.rows.map(r=>{const c=CN[r.p.cat]||'Otros',h=c!==last?`<h4>${esc(c)}</h4>`:'';last=c;return h+shopRow(r)}).join('')}</section>`;
+  }).join('');
+  if(!todo.length)html+=`<div class="empty"><h2>¡Todo en el carro!</h2><p>Toca «Terminar compra» para limpiar lo comprado de la lista.</p></div>`;
+  if(done.length)html+=`<section class="cart"><h4>En el carro · toca para deshacer</h4>${done.map(shopRow).join('')}</section>`;
+  $('#dock').innerHTML=`<div class="dock"><div class="in">${UI.tab!=='all'?'<button type="button" class="btn" data-act="aisles">Ordenar pasillos</button>':''}<button type="button" class="btn pri" data-act="finish"${done.length?'':' disabled'}>Terminar compra (${done.length})</button></div></div>`;
+  return html;
+}
+
+/* ---------- actions ---------- */
+let tTimer=null,tFn=null;
+function toast(msg,label,fn){
+  $('#tmsg').textContent=msg;const b=$('#tbtn');b.textContent=label||'';b.hidden=!label;tFn=fn||null;
+  $('#toast').hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>{$('#toast').hidden=true;tFn=null},5000);
+}
+$('#tbtn').addEventListener('click',()=>{const f=tFn;tFn=null;$('#toast').hidden=true;if(f)f()});
+function withUndo(msg,fn){
+  const prev=clone(S);fn();save('catalog');save('list');render();
+  toast(msg,'Deshacer',()=>{S=prev;save('catalog');save('list');render()});
+}
+function addToList(id){if(!S.list[id])S.list[id]={qty:1,done:false};save('list')}
+function addByName(name){
+  name=name.trim().replace(/\s+/g,' ');if(!name)return;
+  let p=S.products.find(x=>norm(x.name)===norm(name)&&inScope(x))||S.products.find(x=>norm(x.name)===norm(name));
+  if(!p){
+    p={id:uid(),name:name.slice(0,80),store:UI.tab==='all'?'':UI.tab,cat:guess(name),staple:false};
+    S.products.push(p);save('catalog');
+    toast(`Guardado en el repositorio: ${CN[p.cat]} · ${sname(p.store)}`,'Editar',()=>openProduct(p.id));
+  }
+  addToList(p.id);render();
+}
+function addStore(name){
+  name=String(name||'').trim().slice(0,40);if(!name)return null;
+  if(S.stores.some(s=>norm(s.name)===norm(name)))return null;
+  const s={id:uid(),name,color:COLORS[S.stores.length%COLORS.length],order:[]};
+  S.stores.push(s);save('catalog');return s;
+}
+
+document.querySelector('.bar').addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab]');if(t){UI.tab=t.dataset.tab;ls('tab',UI.tab);render();scrollTo({top:0});return}
+  const m=e.target.closest('[data-mode]');if(m){UI.mode=m.dataset.mode;ls('mode',UI.mode);render();return}
+  if(e.target.closest('[data-act=stores]'))openStores();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('#view [data-act], #dock [data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id||b.closest('[data-id]')?.dataset.id;
+  const it=id&&S.list[id],p=id&&prod(id);
+  switch(act){
+    case 'inc':if(it){it.qty=Math.min(99,(+it.qty||1)+1);save('list');render()}break;
+    case 'dec':if(it){if((+it.qty||1)>1){it.qty=(+it.qty||1)-1;save('list');render()}}break;
+    case 'rm':if(p)withUndo(`${p.name} quitado`,()=>{delete S.list[id]});break;
+    case 'edit':openProduct(id);break;
+    case 'tog':if(S.list[id]){delete S.list[id];save('list')}else addToList(id);render();break;
+    case 'star':if(p){p.staple=!p.staple;save('catalog');render()}break;
+    case 'new':openProduct(null,UI.q);break;
+    case 'sug':addToList(id);$('#qaIn').value='';render();$('#qaIn')?.focus();break;
+    case 'staples':{const st=staplesMissing();st.forEach(x=>S.list[x.id]={qty:1,done:false});save('list');render();toast(`${st.length} habituales añadidos`)}break;
+    case 'clear':withUndo('Lista vaciada',()=>{listRows().forEach(r=>delete S.list[r.p.id])});break;
+    case 'done':if(it){it.done=!it.done;save('list');render()}break;
+    case 'finish':{const n=listRows().filter(r=>r.it.done).length;withUndo(`Compra terminada: ${n} ${n===1?'producto':'productos'} fuera de la lista`,()=>{listRows().filter(r=>r.it.done).forEach(r=>delete S.list[r.p.id])})}break;
+    case 'aisles':openAisles(UI.tab);break;
+    case 'addStore':{addStore(b.dataset.name);render();openStores()}break;
+    case 'stores':openStores();break;
+    case 'login':fbLogin();break;
+  }
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='qa'){e.preventDefault();const i=$('#qaIn');addByName(i.value);const n=$('#qaIn');if(n){n.value='';n.focus()}renderSug()}
+  if(e.target.id==='rq')e.preventDefault();
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='qaIn')renderSug();
+  if(e.target.id==='repoQ'){UI.q=e.target.value;render()}
+});
+
+/* ---------- sheets ---------- */
+const ov=$('#ov'),sh=$('#sheet');
+function openSheet(html,focusId){sh.innerHTML=html;ov.hidden=false;setTimeout(()=>(focusId?document.getElementById(focusId):sh.querySelector('button'))?.focus(),30)}
+function closeSheet(){ov.hidden=true;sh.innerHTML='';render()}
+ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeSheet()});
+const storeOpts=sel=>`<option value="">Cualquier súper</option>`+S.stores.map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('');
+
+let editId=null;
+function openProduct(id,preset){
+  editId=id;const p=id?prod(id):null;
+  const nm=p?p.name:(preset||''),st=p?p.store:(UI.tab==='all'?'':UI.tab),ct=p?p.cat:guess(nm);
+  openSheet(`<h2>${p?'Editar producto':'Nuevo producto'}</h2><form id="pf">
+  <label class="fld"><span>Nombre</span><input type="text" id="pfName" value="${esc(nm)}" maxlength="80" required></label>
+  <label class="fld"><span>Dónde lo compras</span><select id="pfStore">${storeOpts(st)}</select></label>
+  <label class="fld"><span>Sección</span><select id="pfCat">${CATS.map(c=>`<option value="${c[0]}"${c[0]===ct?' selected':''}>${c[1]}</option>`).join('')}</select></label>
+  <label class="cb"><input type="checkbox" id="pfStaple"${p?.staple?' checked':''}> Habitual (lo compro casi todas las semanas)</label>
+  <label class="cb"><input type="checkbox" id="pfList"${(p?!!S.list[p.id]:UI.mode!=='repo')?' checked':''}> En la lista de esta semana</label>
+  <div class="acts">${p?'<button type="button" class="btn warn" data-s="pDel">Borrar</button>':''}<span class="sp"></span><button type="button" class="btn" data-s="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>`,'pfName');
+}
+function openStores(){
+  openSheet(`<h2>Tus supermercados</h2>
+  ${S.stores.map((s,i)=>`<div class="srow2" data-sid="${esc(s.id)}"><button type="button" class="sw" style="--c:${esc(s.color)}" data-s="sColor" aria-label="Cambiar color"></button><input type="text" class="sName" id="sn-${esc(s.id)}" value="${esc(s.name)}" maxlength="40" aria-label="Nombre"><button type="button" class="ib" data-s="sUp" aria-label="Subir"${i?'':' disabled'}>↑</button><button type="button" class="ib" data-s="sDown" aria-label="Bajar"${i<S.stores.length-1?'':' disabled'}>↓</button><button type="button" class="ib x" data-s="sDel" aria-label="Borrar">×</button></div>`).join('')||'<p class="note">Aún no tienes ninguno.</p>'}
+  <form id="sAdd" class="qa" style="margin-top:12px"><input type="text" id="sAddIn" placeholder="Nombre del súper" maxlength="40"><button class="btn pri">Añadir</button></form>
+  <div class="sug">${COMMON.filter(n=>!S.stores.some(s=>norm(s.name)===norm(n))).map(n=>`<button type="button" class="chip" data-s="sChip" data-name="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>
+  ${FBUSER?`<p class="note">Conectado como ${esc(FBUSER.email)}</p>`:''}
+  <div class="acts">${FBUSER?'<button type="button" class="btn" data-s="logout">Cerrar sesión</button>':''}<span class="sp"></span><button type="button" class="btn pri" data-s="close">Listo</button></div>`);
+}
+let aisleSid=null;
+function openAisles(sid){
+  aisleSid=sid;const o=catOrder(sid);
+  openSheet(`<h2>Pasillos de ${esc(sname(sid))}</h2><p class="note" style="margin:-6px 0 10px">Ordena las secciones como las recorres; el modo Comprando las sigue.</p>
+  ${o.map((c,i)=>`<div class="al" data-c="${c}"><span>${CN[c]}</span><button type="button" class="ib" data-s="aUp" aria-label="Subir"${i?'':' disabled'}>↑</button><button type="button" class="ib" data-s="aDown" aria-label="Bajar"${i<o.length-1?'':' disabled'}>↓</button></div>`).join('')}
+  <div class="acts"><span class="sp"></span><button type="button" class="btn pri" data-s="close">Listo</button></div>`);
+}
+sh.addEventListener('click',e=>{
+  const b=e.target.closest('[data-s]');if(!b)return;
+  const a=b.dataset.s,sid=b.closest('[data-sid]')?.dataset.sid,i=S.stores.findIndex(s=>s.id===sid);
+  if(a==='close')return closeSheet();
+  if(a==='logout'){closeSheet();firebase.auth().signOut();return}
+  if(a==='pDel'){const p=prod(editId);if(!p)return;ov.hidden=true;withUndo(`${p.name} borrado del repositorio`,()=>{S.products=S.products.filter(x=>x.id!==editId);delete S.list[editId]});return}
+  if(a==='sColor'){const s=S.stores[i];s.color=COLORS[(COLORS.indexOf(s.color)+1)%COLORS.length];save('catalog');openStores()}
+  if(a==='sUp'&&i>0){[S.stores[i-1],S.stores[i]]=[S.stores[i],S.stores[i-1]];save('catalog');openStores()}
+  if(a==='sDown'&&i<S.stores.length-1){[S.stores[i+1],S.stores[i]]=[S.stores[i],S.stores[i+1]];save('catalog');openStores()}
+  if(a==='sDel'){const s=S.stores[i];const n=S.products.filter(p=>p.store===s.id).length;ov.hidden=true;sh.innerHTML='';
+    withUndo(`${s.name} borrado${n?`; ${n} productos pasan a «Cualquier súper»`:''}`,()=>{S.stores=S.stores.filter(x=>x.id!==s.id);S.products.forEach(p=>{if(p.store===s.id)p.store=''})});return}
+  if(a==='sChip'){addStore(b.dataset.name);openStores()}
+  if(a==='aUp'||a==='aDown'){const s=store(aisleSid);if(!s)return;const o=catOrder(aisleSid),c=b.closest('[data-c]').dataset.c,j=o.indexOf(c),k=a==='aUp'?j-1:j+1;if(k<0||k>=o.length)return;[o[j],o[k]]=[o[k],o[j]];s.order=o;save('catalog');openAisles(aisleSid);sh.querySelector(`[data-c="${c}"] [data-s="${a}"]`)?.focus()}
+});
+sh.addEventListener('change',e=>{
+  if(e.target.classList.contains('sName')){const s=store(e.target.closest('[data-sid]').dataset.sid),v=e.target.value.trim().slice(0,40);if(s&&v){s.name=v;save('catalog')}else if(s)e.target.value=s.name}
+});
+sh.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='sAdd'){const s=addStore($('#sAddIn').value);openStores();if(s)$('#sAddIn').focus();return}
+  if(e.target.id==='pf'){
+    const name=$('#pfName').value.trim().replace(/\s+/g,' ').slice(0,80);if(!name){$('#pfName').focus();return}
+    let p=editId?prod(editId):null;
+    if(!p){p={id:uid()};S.products.push(p)}
+    Object.assign(p,{name,store:$('#pfStore').value,cat:$('#pfCat').value,staple:$('#pfStaple').checked});
+    if($('#pfList').checked){if(!S.list[p.id])S.list[p.id]={qty:1,done:false}}else delete S.list[p.id];
+    save('catalog');save('list');closeSheet();
+  }
+});
+
+/* ---------- boot ---------- */
+render();
+loadTimer=setTimeout(()=>{if(UI.needLogin)return;if(!UI.loaded){setSync('No se puede conectar todavía')}else setSync('Puede no estar al día')},10000);
+const FB=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?window.FIREBASE_CONFIG:null;
+let FBUSER=null;
+function localBoot(){
+  clearTimeout(loadTimer);
+  let l=null;try{l=JSON.parse(ls('state')||'null')}catch(e){}
+  const done=()=>{UI.loaded=true;setSync('Guardado en este dispositivo');render()};
+  if(l){S={stores:l.stores||[],products:l.products||[],list:l.list||{}};done();return}
+  fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)){S={stores:j.stores||[],products:j.products,list:{}};try{ls('state',JSON.stringify(S))}catch(e){}}done()}).catch(done);
+}
+function subscribe(){
+  setSync('Conectando…');
+  const err=e=>{clearTimeout(loadTimer);UI.loaded=true;const c=e&&e.code;setSync(c==='revoked'||c==='permission-denied'?'Sin acceso':'Sin conexión');if(c==='permission-denied')toast('Esta cuenta no está autorizada para la lista');render()};
+  db.doc('app/catalog').onSnapshot(s=>onRemote('catalog',s),err);
+  db.doc('app/list').onSnapshot(s=>onRemote('list',s),err);
+}
+const loadJs=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+function fbLogin(){
+  const p=new firebase.auth.GoogleAuthProvider(),a=firebase.auth();
+  a.signInWithPopup(p).catch(e=>{const c=e&&e.code||'';if(/popup|not-supported/.test(c))a.signInWithRedirect(p);else if(!/cancelled|closed/.test(c))toast('No se pudo entrar ('+c+')')});
+}
+function fbBoot(){
+  setSync('Conectando…');
+  const V='https://www.gstatic.com/firebasejs/10.12.2/';
+  loadJs(V+'firebase-app-compat.js').then(()=>loadJs(V+'firebase-auth-compat.js')).then(()=>loadJs(V+'firebase-firestore-compat.js')).then(()=>{
+    firebase.initializeApp(FB);
+    const fs=firebase.firestore();
+    fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    firebase.auth().getRedirectResult().catch(()=>{});
+    firebase.auth().onAuthStateChanged(u=>{
+      clearTimeout(loadTimer);
+      if(!u){FBUSER=null;db=null;UI.needLogin=true;UI.loaded=false;setSync('Sin sesión');render();return}
+      if(FBUSER&&FBUSER.uid===u.uid)return;
+      FBUSER=u;UI.needLogin=false;db=fs;subscribe();
+    });
+  }).catch(()=>{toast('No se pudo cargar Firebase; uso los datos de este dispositivo');localBoot()});
+}
+Promise.resolve(window.claude?.use?window.claude.use('db'):null).then(d=>{
+  db=d;
+  if(!db){if(FB)fbBoot();else localBoot();return}
+  subscribe();
+}).catch(()=>{FB?fbBoot():localBoot()});
+}
+</script>
+</body>
+</html>
