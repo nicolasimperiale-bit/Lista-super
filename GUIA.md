@@ -90,7 +90,7 @@ Cómo queda: tú y Belén entráis con vuestra cuenta de Google. Solo esos dos e
 ### B6. Primera entrada
 1. Abre la app (recarga la página o cierra y abre la app instalada).
 2. Toca **Entrar con Google** y elige tu cuenta.
-3. La primera vez que la base de datos está vacía, la app **sube sola tu repositorio** (`data/productos.json`, con tus 3 súpers y 65 productos).
+3. La primera vez que la base de datos está vacía, la app **sube sola tu repositorio** (`data/productos.json`, con tus 3 súpers, 65 productos y la lista de esta semana).
 4. En **+ Súper** verás «Conectado como tu@gmail.com» y el botón **Cerrar sesión**.
 
 ### B7. Belén
