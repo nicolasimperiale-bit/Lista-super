@@ -202,7 +202,7 @@ async function flush(){
 }
 let seeded=false;
 function onRemote(k,snap){
-  if(FB&&k==='catalog'&&!snap.exists&&!snap.metadata.fromCache&&!seeded){seeded=true;fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)&&!S.products.length){S.stores=j.stores||[];S.products=j.products;save('catalog');render()}}).catch(()=>{})}
+  if(FB&&k==='catalog'&&!snap.exists&&!snap.metadata.fromCache&&!seeded){seeded=true;fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)&&!S.products.length){S.stores=j.stores||[];S.products=j.products;save('catalog');if(j.list&&typeof j.list==='object'&&!Object.keys(S.list).length){S.list=j.list;save('list')}render()}}).catch(()=>{})}
   remote[k]=snap;if(!dirty[k]&&!writing)apply(k)}
 function apply(k){
   const snap=remote[k];if(!snap)return;remote[k]=null;
@@ -441,7 +441,7 @@ function localBoot(){
   let l=null;try{l=JSON.parse(ls('state')||'null')}catch(e){}
   const done=()=>{UI.loaded=true;setSync('Guardado en este dispositivo');render()};
   if(l){S={stores:l.stores||[],products:l.products||[],list:l.list||{}};done();return}
-  fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)){S={stores:j.stores||[],products:j.products,list:{}};try{ls('state',JSON.stringify(S))}catch(e){}}done()}).catch(done);
+  fetch('data/productos.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.products)){S={stores:j.stores||[],products:j.products,list:j.list&&typeof j.list==='object'&&!Array.isArray(j.list)?j.list:{}};try{ls('state',JSON.stringify(S))}catch(e){}}done()}).catch(done);
 }
 function subscribe(){
   setSync('Conectando…');

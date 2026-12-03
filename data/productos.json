@@ -70,5 +70,30 @@
     {"id": "kcyqc5pze1e", "name": "Semillas de girasol", "store": "uu0c13l7glt", "cat": "despensa", "staple": false},
     {"id": "a7wewzp67if", "name": "Rollitos veggie", "store": "ht0wexc7kmn", "cat": "otros", "staple": false},
     {"id": "ffys0hipou8", "name": "REGALO LIDL", "store": "ht0wexc7kmn", "cat": "otros", "staple": false}
-  ]
+  ],
+  "list": {
+    "1guy4g249hs": {"qty": 1, "done": false},
+    "2jwwoo3o5jo": {"qty": 1, "done": false},
+    "3xt4v0r7syd": {"qty": 1, "done": false},
+    "4hs4iorjkhv": {"qty": 1, "done": false},
+    "4joeyztlsm3": {"qty": 1, "done": false},
+    "857qwtqjk21": {"qty": 1, "done": false},
+    "awgys5i1mc0": {"qty": 1, "done": false},
+    "b71k6vfnetp": {"qty": 1, "done": false},
+    "bjx532qh7rc": {"qty": 1, "done": false},
+    "bxa0pyhijfo": {"qty": 1, "done": false},
+    "ffys0hipou8": {"qty": 1, "done": false},
+    "gd11a8e2j9x": {"qty": 1, "done": false},
+    "jf25wpdd2tp": {"qty": 1, "done": false},
+    "kvnc4bfi2cg": {"qty": 1, "done": false},
+    "liyim6cfiba": {"qty": 1, "done": false},
+    "mt7lwy0l3z8": {"qty": 1, "done": false},
+    "n377fkgm0gf": {"qty": 1, "done": false},
+    "o6fye2smgtk": {"qty": 1, "done": false},
+    "p3zf126lanj": {"qty": 1, "done": false},
+    "y86rqkjwoen": {"qty": 1, "done": false},
+    "z8br1x8j1oq": {"qty": 1, "done": false},
+    "zi06omz1i38": {"qty": 1, "done": false},
+    "zvtqb10p4tc": {"qty": 2, "done": false}
+  }
 }
