@@ -70,6 +70,11 @@ input:focus,select:focus{border-color:var(--g);outline:none}
 .ib.x{background:transparent;color:var(--mute);font-size:24px}
 .chk{width:30px;height:30px;border-radius:9px;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;color:#fff;font-weight:800}
 .chk[aria-pressed=true]{background:var(--g);border-color:var(--g)}
+.pr{text-align:right;min-width:58px;line-height:1.2;font-variant-numeric:tabular-nums}
+.pr b{display:block;font-weight:600;white-space:nowrap}
+.pr b i{font-style:normal;margin-right:3px}
+.pr small{display:block;font-size:12px;color:var(--mute)}
+.pr.none{color:var(--line)}
 .star{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--line)}
 .star[aria-pressed=true]{color:#f0a400}
 .empty{background:var(--soft);border-radius:18px;padding:24px;margin-top:16px}
@@ -323,17 +328,25 @@ function renderSug(){
   const m=S.products.filter(p=>!S.list[p.id]&&norm(p.name).includes(q)).sort((a,b)=>(inScope(b)-inScope(a))||a.name.localeCompare(b.name,'es')).slice(0,6);
   el.innerHTML=m.map(p=>`<button type="button" class="chip" data-act="sug" data-id="${esc(p.id)}"><i class="dot" style="--c:${esc(color(p.store))}"></i>${esc(p.name)}</button>`).join('');
 }
+let PH={};
+function priceCell(p){
+  if(!p.price)return `<span class="pr none" aria-label="Sin precio">—</span>`;
+  const h=PH[p.id]||[],last=h[h.length-1],prev=[...h].reverse().find(x=>x!==last);
+  const tr=prev==null||last!==p.price?'':last>prev?`<i class="up" aria-label="sube">↑</i>`:`<i class="down" aria-label="baja">↓</i>`;
+  return `<span class="pr"><b>${tr}${eur(p.price)}</b>${p.priceAt?`<small>${esc(fdate(p.priceAt).replace(/^\S+\s/,''))}</small>`:''}</span>`;
+}
 function repoRow(r){
   const p=r.p,on=!!S.list[p.id];
   return `<div class="row" data-id="${esc(p.id)}"><button type="button" class="chk" data-act="tog" aria-pressed="${on}" aria-label="En la lista">${on?'✓':''}</button>
-  <button type="button" class="nm" data-act="edit"><span>${esc(p.name)}</span><small>${esc(UI.tab==='all'?CN[p.cat]||'Otros':sname(p.store))}${p.price?' · '+eur(p.price):''}</small></button>
-  <button type="button" class="star" data-act="star" aria-pressed="${!!p.staple}" aria-label="Habitual">★</button><span></span></div>`;
+  <button type="button" class="nm" data-act="edit"><span>${esc(p.name)}</span><small>${esc(UI.tab==='all'?CN[p.cat]||'Otros':sname(p.store))}</small></button>
+  ${priceCell(p)}<button type="button" class="star" data-act="star" aria-pressed="${!!p.staple}" aria-label="Habitual">★</button></div>`;
 }
 function repoView(){
   const q=norm(UI.q);
   const rows=S.products.filter(p=>inScope(p)&&(!q||norm(p.name).includes(q))).map(p=>({p,it:S.list[p.id]}));
+  PH=priceHist();
   return `<form class="qa" id="rq"><input type="search" id="repoQ" placeholder="Buscar en el repositorio" value="${esc(UI.q)}" autocomplete="off"><button type="button" class="btn pri" data-act="new">Nuevo</button></form>
-  <p class="note">Marca ✓ para añadir a la lista de esta semana. ★ = lo compras casi siempre (se carga con «Añadir habituales»).</p>
+  <p class="note">Marca ✓ para añadir a la lista de esta semana. ★ = lo compras casi siempre (se carga con «Añadir habituales»). El precio es el de la unidad en el último ticket.</p>
   ${rows.length?groups(rows).map(g=>grpHtml(g,repoRow)).join(''):`<div class="empty"><h2>${q?'Sin resultados':'Repositorio vacío'}</h2><p>${q?'Prueba con otra palabra o créalo con «Nuevo».':'Todo lo que añadas a la lista se guarda aquí para las próximas semanas.'}</p></div>`}`;
 }
 function shopRow(r){
