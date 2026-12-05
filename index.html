@@ -432,6 +432,7 @@ document.addEventListener('click',e=>{
     case 'tOpen':{const t=S.tickets.find(x=>x.id===b.dataset.tid);if(t){TD=clone(t);TD.lines.forEach(l=>{if(!prod(l.pid)){l.pid='';l.nolink=true}});openTicket()}}break;
     case 'tKey':openKey();break;
     case 'tImp':openImport();break;
+    case 'tPend':if(PEND[0])loadTicketFile(PEND[0]);break;
     case 'tLater':setLB(null);render();toast('Aviso descartado');break;
     case 'aisles':openAisles(UI.tab);break;
     case 'addStore':{addStore(b.dataset.name);render();openStores()}break;
@@ -451,7 +452,7 @@ document.addEventListener('input',e=>{
 /* ---------- sheets ---------- */
 const ov=$('#ov'),sh=$('#sheet');
 function openSheet(html,focusId){sh.innerHTML=html;ov.hidden=false;setTimeout(()=>(focusId?document.getElementById(focusId):sh.querySelector('button'))?.focus(),30)}
-function closeSheet(){ov.hidden=true;sh.innerHTML='';TD=null;Q=[];render()}
+function closeSheet(){ov.hidden=true;sh.innerHTML='';TD=null;Q=[];IMPF=null;render()}
 ov.addEventListener('click',e=>{if(e.target===ov&&!TD&&!busy)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeSheet()});
 const storeOpts=sel=>`<option value="">Cualquier súper</option>`+S.stores.map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('');
@@ -692,6 +693,7 @@ function saveTicket(){
   save('catalog');save('tickets');UI.mode='spend';ls('mode','spend');
   const msg=`Ticket guardado: ${eur(t.total)}${made.size?` · ${made.size} ${made.size===1?'producto nuevo':'productos nuevos'} en el repositorio`:''}`;
   if(Q.length){TD=Q.shift();openTicket();toast(msg);return}
+  if(IMPF){const d=imported();if(!d.includes(IMPF))ls('imported',JSON.stringify([...d,IMPF].slice(-100)));PEND=PEND.filter(x=>x!==IMPF);IMPF=null}
   TD=null;closeSheet();toast(msg+(LB?` · quedan ${LB.length} productos sin ticket`:''));
 }
 
@@ -813,15 +815,37 @@ function importTickets(txt){
   ds.forEach((d,i)=>{d.photo=true;d.qn=i+1;d.qof=ds.length});
   Q=ds.slice(1);TD=ds[0];openTicket();
 }
-let impChecked=false;
+/* tickets que Claude deja en el repo (tickets/index.json) */
+const APPV='2026-12-06a';
+let impChecked=false,PEND=[],IMPF=null;
+const imported=()=>{try{return JSON.parse(ls('imported')||'[]')}catch(e){return []}};
+function loadTicketFile(u){
+  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+    UI.mode='spend';ls('mode','spend');render();IMPF=u;importTickets(t)}).catch(()=>toast('No se pudo cargar el ticket'));
+}
+function checkPending(){
+  fetch('tickets/index.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(a=>{
+    const d=imported(),n=(Array.isArray(a)?a:[]).filter(x=>/^[\w.-]+\.json$/.test(x)).map(x=>'tickets/'+x).filter(u=>!d.includes(u));
+    const isNew=n.some(u=>!PEND.includes(u));PEND=n;
+    if(isNew&&!TD&&ov.hidden)toast(n.length===1?'Hay un archivo de tickets listo para cargar':`Hay ${n.length} archivos de tickets listos para cargar`,'Cargar',()=>loadTicketFile(PEND[0]));
+    if(UI.mode==='spend'&&ov.hidden)render();
+  }).catch(()=>{});
+}
+function checkVersion(){
+  fetch('./',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+    const v=(t.match(/const APPV='([^']+)'/)||[])[1];
+    if(v&&v!==APPV&&ov.hidden)toast('Hay una versión nueva de la app','Actualizar',()=>location.replace(location.pathname+'?v='+encodeURIComponent(v)));
+  }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&UI.loaded){checkVersion();checkPending()}});
 function checkImportLink(){
   if(impChecked||!UI.loaded||UI.needLogin)return;impChecked=true;
-  const u=new URLSearchParams(location.search).get('importar');if(!u)return;
-  history.replaceState(null,'',location.pathname);
+  setTimeout(()=>{checkVersion();checkPending()},1500);
+  const u=new URLSearchParams(location.search).get('importar');
+  if(location.search)history.replaceState(null,'',location.pathname);
+  if(!u)return;
   if(!/^tickets\/[\w.-]+\.json$/.test(u)){toast('Enlace de importación no válido');return}
-  const go=()=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const d=JSON.parse(ls('imported')||'[]');if(!d.includes(u))ls('imported',JSON.stringify([...d,u].slice(-50)));UI.mode='spend';ls('mode','spend');render();importTickets(t)}).catch(()=>toast('No se pudo cargar '+u));
-  let done=[];try{done=JSON.parse(ls('imported')||'[]')}catch(e){}
-  if(done.includes(u))toast('Estos tickets ya los importaste','Importar igual',go);else go();
+  if(imported().includes(u))toast('Estos tickets ya los importaste','Importar igual',()=>loadTicketFile(u));else loadTicketFile(u);
 }
 document.addEventListener('change',e=>{if(e.target.id==='tkFile'){const f=[...e.target.files];e.target.value='';readPhotos(f)}});
 document.addEventListener('keydown',e=>{const l=e.target.closest&&e.target.closest('label[for=tkFile]');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#tkFile').click()}});
@@ -839,6 +863,7 @@ function priceHist(){
 function spendView(){
   const where=UI.tab==='all'?'':` en ${esc(sname(UI.tab))}`;
   let h=LB?`<div class="banner"><p><b>${LB.length} ${LB.length===1?'producto comprado':'productos comprados'} sin ticket.</b> Añádelo para guardar precios.</p>${photoBtn()}<button type="button" class="ib x" data-act="tLater" aria-label="Descartar aviso">×</button></div>`:'';
+  if(PEND.length)h+=`<div class="banner"><p><b>${PEND.length===1?'Hay un archivo de tickets listo':`Hay ${PEND.length} archivos de tickets listos`}</b> para revisar y guardar.</p><button type="button" class="btn pri" data-act="tPend">Cargar</button></div>`;
   h+=`<div class="tools">${LB?'':photoBtn()}<button type="button" class="btn" data-act="tNew">+ A mano</button><button type="button" class="btn" data-act="tImp">Pegar de Claude</button>${KEY()?'<button type="button" class="btn" data-act="tKey">Clave de Claude</button>':''}</div>`;
   const all=S.tickets.filter(t=>UI.tab==='all'||t.store===UI.tab);
   if(!all.length)return h+`<div class="empty"><h2>Aún no hay tickets${where}</h2><p>Después de cada compra, haz una foto del ticket (o elige la captura o el PDF): Claude lee las líneas y las vincula con tus productos. También puedes pegar el texto o escribirlo a mano. Así guardas precios, tienes el histórico y ves en qué se va el dinero.</p></div>`;
