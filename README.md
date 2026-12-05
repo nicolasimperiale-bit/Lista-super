@@ -8,6 +8,8 @@ Una app web para hacer la compra semanal repartida entre varios supermercados (M
 - **Lista**: la compra de esta semana. Al escribir te sugiere productos del repositorio. Si el producto es nuevo, lo guarda y adivina la sección.
 - **Repositorio**: todos tus productos. ✓ añade o quita de la lista, ★ marca un producto como habitual, y «Añadir habituales» carga la compra fija de una vez.
 - **Comprando**: una guía en la tienda con filas grandes para marcar, barra de progreso y «En el carro». «Ordenar pasillos» sigue el orden en que recorres cada súper, y «Terminar compra» limpia solo lo comprado.
+- **Gastos**: al terminar la compra, añades el ticket. Puedes pegar el texto (en el iPhone, «Texto en vivo» sobre la foto del ticket) o escribir los importes. Cada línea se vincula con un producto del repositorio, que aprende cómo aparece en el ticket y guarda el último precio. Verás el total, la media por semana, el gasto por súper, por sección y por mes, lo que más compras (con subidas o bajadas de precio) y el historial de tickets.
+- Con precios guardados, la Lista muestra un total estimado.
 - Quitar, vaciar o terminar se puede deshacer.
 
 ## Estructura
@@ -33,7 +35,7 @@ En local: `python3 -m http.server` dentro de la carpeta y abre `http://localhost
 
 ## Datos
 
-- **Con Firebase configurado** (ver `GUIA.md`): login con Google, datos en Firestore (`app/catalog` y `app/list`), compartidos en tiempo real y con soporte sin conexión.
+- **Con Firebase configurado** (ver `GUIA.md`): login con Google, datos en Firestore (`app/catalog`, `app/list` y `app/tickets`), compartidos en tiempo real y con soporte sin conexión.
 - **Sin Firebase**: los datos se guardan en el navegador (`localStorage`, clave `super-state`). Cada dispositivo tiene su propia copia.
 - La primera vez que se abre en un dispositivo (sin datos guardados), carga `data/productos.json`.
 - Dentro de claude.ai (artifact), la misma app usa la base de datos compartida del artifact y se sincroniza entre dispositivos.
