@@ -120,7 +120,10 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:va
 .tl input[type=text]{height:44px;padding:0 10px}
 .tl .tlQ,.tl .tlP{text-align:right;font-variant-numeric:tabular-nums}
 .lk{grid-column:1/-1;justify-self:start;min-height:40px;border:0;background:none;padding:0;color:var(--g);font-weight:600;font-size:14px;text-align:left}
-.lk.no{color:var(--red)}
+.lk.no{color:var(--mute)}
+.lk.new{color:var(--red)}
+label.btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.warnbox{background:light-dark(#fdecea,#3a1a14);border-radius:12px;padding:10px 14px;margin:10px 0 0;font-size:14px}
 .tot{display:flex;justify-content:space-between;font:800 22px/1.2 Archivo,sans-serif;margin-top:14px;font-variant-numeric:tabular-nums}
 .lkr{margin-top:8px}
 .lkr button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:0 4px}
@@ -170,6 +173,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:va
 </div></div>
 <main id="view"><p class="note">Cargando tu lista…</p></main>
 <div id="dock"></div>
+<input type="file" id="tkFile" accept="image/*,application/pdf" multiple hidden>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button type="button" id="tbtn"></button></div>
 <script>
@@ -407,11 +411,12 @@ document.addEventListener('click',e=>{
     case 'finish':{const bought=listRows().filter(r=>r.it.done),n=bought.length,prevLB=LB,prev=clone(S);
       bought.forEach(r=>delete S.list[r.p.id]);save('list');
       setLB([...(LB||[]).filter(x=>!bought.some(r=>r.p.id===x.pid)),...bought.map(r=>({pid:r.p.id,qty:Math.max(1,+r.it.qty||1)}))]);render();
-      openSheet(`<h2>Compra terminada</h2><p class="note" style="margin:-6px 0 12px">${n} ${n===1?'producto':'productos'} fuera de la lista. ¿Añades el ticket? Así guardas los precios y ves en qué se va el dinero. También puedes hacerlo luego desde «Gastos».</p><div class="acts"><button type="button" class="btn" data-s="close">Más tarde</button><span class="sp"></span><button type="button" class="btn pri" data-s="tNew">Añadir ticket</button></div>`);
+      pickPrompt('Compra terminada',`${n} ${n===1?'producto':'productos'} fuera de la lista. ¿Añades el ticket? Haz una foto o elige una captura (si fuiste a varios súpers, elige todos los tickets). Así se guardan los precios y los productos nuevos. También puedes hacerlo luego desde «Gastos».`);
       toast(`Compra terminada: ${n} ${n===1?'producto':'productos'}`,'Deshacer',()=>{S=prev;setLB(prevLB);KEYS.forEach(save);if(!TD){ov.hidden=true;sh.innerHTML=''}render()});}break;
     case 'per':UI.per=b.dataset.per;ls('per',UI.per);render();break;
     case 'tNew':newDraft(UI.tab);break;
-    case 'tOpen':{const t=S.tickets.find(x=>x.id===b.dataset.tid);if(t){TD=clone(t);openTicket()}}break;
+    case 'tOpen':{const t=S.tickets.find(x=>x.id===b.dataset.tid);if(t){TD=clone(t);TD.lines.forEach(l=>{if(!prod(l.pid)){l.pid='';l.nolink=true}});openTicket()}}break;
+    case 'tKey':openKey();break;
     case 'tLater':setLB(null);render();toast('Aviso descartado');break;
     case 'aisles':openAisles(UI.tab);break;
     case 'addStore':{addStore(b.dataset.name);render();openStores()}break;
@@ -431,8 +436,8 @@ document.addEventListener('input',e=>{
 /* ---------- sheets ---------- */
 const ov=$('#ov'),sh=$('#sheet');
 function openSheet(html,focusId){sh.innerHTML=html;ov.hidden=false;setTimeout(()=>(focusId?document.getElementById(focusId):sh.querySelector('button'))?.focus(),30)}
-function closeSheet(){ov.hidden=true;sh.innerHTML='';TD=null;render()}
-ov.addEventListener('click',e=>{if(e.target===ov&&!TD)closeSheet()});
+function closeSheet(){ov.hidden=true;sh.innerHTML='';TD=null;Q=[];render()}
+ov.addEventListener('click',e=>{if(e.target===ov&&!TD&&!busy)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeSheet()});
 const storeOpts=sel=>`<option value="">Cualquier súper</option>`+S.stores.map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('');
 
@@ -467,8 +472,11 @@ function openAisles(sid){
 sh.addEventListener('click',e=>{
   const b=e.target.closest('[data-s]');if(!b)return;
   const a=b.dataset.s,sid=b.closest('[data-sid]')?.dataset.sid,i=S.stores.findIndex(s=>s.id===sid);
-  if(a==='close')return closeSheet();
+  if(a==='close'){if(TD&&Q.length){TD=Q.shift();openTicket();return}Q=[];return closeSheet()}
   if(a==='tNew')return newDraft(UI.tab);
+  if(a==='tKey')return openKey();
+  if(a==='kDel'){ls('claude-key','');closeSheet();toast('Clave borrada de este dispositivo');return}
+  if(a==='rdStop'){busy?.abort();busy=null;closeSheet();toast('Lectura cancelada');return}
   if(TD){const li=+b.closest('[data-i]')?.dataset.i;
     if(a==='tfParse'){readTD();const r=parseTicket($('#tfTxt').value);if(!r.length){toast('No encontré líneas con precio');return}
       let k=0;for(const l of r){l.pid=match(l.name,TD.store);if(l.pid)k++;const o=l.pid&&TD.lines.find(x=>x.pid===l.pid&&x.price==null);if(o)Object.assign(o,{name:l.name,qty:l.qty,price:l.price,lb:false});else TD.lines.push(l)}
@@ -476,9 +484,9 @@ sh.addEventListener('click',e=>{
     if(a==='tlAdd'){readTD();TD.lines.push({name:'',pid:'',qty:1,price:null});openTicket();const n=sh.querySelectorAll('.tlN');n[n.length-1]?.focus();return}
     if(a==='tlDel'){readTD();TD.lines.splice(li,1);openTicket();return}
     if(a==='tlLink'){readTD();openLink(li);return}
-    if(a==='lkPick'){TD.lines[linkI].pid=b.dataset.id;TD.lines[linkI].lb=false;openTicket();return}
-    if(a==='lkNew'){const nm=$('#lkQ').value.trim().replace(/\s+/g,' ').slice(0,80);if(!nm)return;const p={id:uid(),name:nm,store:TD.store,cat:guess(nm),staple:false};S.products.push(p);save('catalog');TD.lines[linkI].pid=p.id;openTicket();toast(`«${nm}» creado en ${CN[p.cat]}`);return}
-    if(a==='lkNone'){TD.lines[linkI].pid='';openTicket();return}
+    if(a==='lkPick'){Object.assign(TD.lines[linkI],{pid:b.dataset.id,lb:false,nolink:false});openTicket();return}
+    if(a==='lkNew'){const nm=$('#lkQ').value.trim().replace(/\s+/g,' ').slice(0,80);if(!nm)return;Object.assign(TD.lines[linkI],{pid:'',pname:nm,cat:$('#lkCat').value,nolink:false});openTicket();return}
+    if(a==='lkNone'){Object.assign(TD.lines[linkI],{pid:'',nolink:true});openTicket();return}
     if(a==='lkBack'){openTicket();return}
     if(a==='tDel'){const t=TD;TD=null;ov.hidden=true;sh.innerHTML='';withUndo('Ticket borrado',()=>{S.tickets=S.tickets.filter(x=>x.id!==t.id)});return}
   }
@@ -503,6 +511,9 @@ sh.addEventListener('change',e=>{
 sh.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='tf'){saveTicket();return}
+  if(e.target.id==='kf'){const v=$('#keyIn').value.trim();if(!v){if(KEY())closeSheet();else $('#keyIn').focus();return}
+    if(!/^sk-ant-/.test(v)){toast('La clave empieza por «sk-ant-»');return}
+    ls('claude-key',v);pickPrompt('Clave guardada','Ya puedes hacer una foto del ticket, elegir una captura o el PDF del ticket digital. Puedes elegir varios a la vez, uno por súper.');return}
   if(e.target.id==='sAdd'){const s=addStore($('#sAddIn').value);openStores();if(s)$('#sAddIn').focus();return}
   if(e.target.id==='pf'){
     const name=$('#pfName').value.trim().replace(/\s+/g,' ').slice(0,80);if(!name){$('#pfName').focus();return}
@@ -593,23 +604,26 @@ function newDraft(sid){
 function lineHtml(l,i){
   const p=prod(l.pid);
   return `<div class="tl" data-i="${i}"><input type="text" class="tlN" value="${esc(l.name)}" maxlength="80" placeholder="Producto" aria-label="Texto del ticket"><input type="text" class="tlQ" inputmode="numeric" value="${esc(l.qty||1)}" aria-label="Unidades"><input type="text" class="tlP" inputmode="decimal" value="${esc(fmtN(l.price))}" placeholder="€" aria-label="Importe"><button type="button" class="ib x" data-s="tlDel" aria-label="Quitar línea">×</button>
-  <button type="button" class="lk${p?'':' no'}" data-s="tlLink">${p?`→ ${esc(p.name)} · ${esc(CN[p.cat]||'Otros')}`:'→ Vincular con un producto'}</button></div>`;
+  <button type="button" class="lk${p?'':l.nolink?' no':' new'}" data-s="tlLink">${p?`→ ${esc(p.name)} · ${esc(CN[p.cat]||'Otros')}`:l.nolink?'Sin vincular: solo cuenta como gasto':l.name||l.pname?`＋ Nuevo en el repositorio: ${esc(l.pname||cap(l.name))} · ${esc(CN[l.cat||guess(l.pname||l.name)])}`:'→ Vincular con un producto'}</button></div>`;
 }
 function openTicket(focusId){
   const t=TD;
-  openSheet(`<h2 id="shT" tabindex="-1">${t.id?'Editar ticket':'Nuevo ticket'}</h2><form id="tf" novalidate>
+  const tot=sum(t.lines.map(l=>l.price)),diff=t.ptotal?r2(t.ptotal-tot):0;
+  openSheet(`<h2 id="shT" tabindex="-1">${t.id?'Editar ticket':t.qof>1?`Ticket ${t.qn} de ${t.qof}`:'Nuevo ticket'}</h2>${t.photo?`<p class="note" style="margin:-6px 0 10px">Leído de la foto. Revisa los importes y los vínculos antes de guardar.</p>`:''}<form id="tf" novalidate>
   <div class="two"><label class="fld"><span>Súper</span><select id="tfStore">${S.stores.map(s=>`<option value="${esc(s.id)}"${s.id===t.store?' selected':''}>${esc(s.name)}</option>`).join('')}<option value=""${t.store?'':' selected'}>Otro súper</option></select></label>
   <label class="fld"><span>Fecha</span><input type="date" id="tfDate" value="${esc(t.date)}" max="${today()}"></label></div>
-  <details${t.lines.length?'':' open'}><summary>Pegar el texto del ticket</summary>
+  ${t.id||t.photo?'':`<div class="tools">${photoBtn('Leer una foto')}</div>`}
+  <details${t.lines.length||t.photo?'':' open'}><summary>Pegar el texto del ticket</summary>
   <p class="note" style="margin:0 0 8px">En el iPhone abre la foto del ticket, mantén pulsado sobre el texto, «Seleccionar todo», copia y pégalo aquí. También vale el ticket digital de Mercadona.</p>
   <textarea id="tfTxt" placeholder="1 LECHE AVENA 1,25&#10;2 YOGUR GRIEGO 0,85 1,70"></textarea>
   <button type="button" class="btn" data-s="tfParse" style="margin-top:8px">Leer líneas</button></details>
   ${t.lines.length?`<div class="tlh"><span>Producto</span><span>Ud.</span><span>Importe</span><span></span></div>`:''}
   ${t.lines.map(lineHtml).join('')}
   <button type="button" class="btn" data-s="tlAdd" style="margin-top:10px">+ Línea</button>
-  <div class="tot"><span>Total</span><span id="tdTot">${eur(sum(t.lines.map(l=>l.price)))}</span></div>
-  <p class="note">Las líneas sin importe no se guardan. Vincula cada línea con su producto: la app aprende cómo aparece en el ticket y guarda el último precio.</p>
-  <div class="acts">${t.id?'<button type="button" class="btn warn" data-s="tDel">Borrar</button>':''}<span class="sp"></span><button type="button" class="btn" data-s="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>`,focusId||'shT');
+  <div class="tot"><span>Total</span><span id="tdTot">${eur(tot)}</span></div>
+  ${Math.abs(diff)>.01?`<p class="warnbox">El ticket dice <b>${eur(t.ptotal)}</b> y las líneas suman ${eur(tot)}: ${diff>0?'faltan':'sobran'} ${eur(Math.abs(diff))}. Revisa si falta alguna línea.</p>`:''}
+  <p class="note">Las líneas sin importe no se guardan. Las marcadas «＋ Nuevo» se añaden a tu repositorio al guardar; toca una para vincularla con otro producto o dejarla sin vincular. La app aprende cómo aparece cada producto en el ticket y guarda su último precio.</p>
+  <div class="acts">${t.id?'<button type="button" class="btn warn" data-s="tDel">Borrar</button>':''}<span class="sp"></span><button type="button" class="btn" data-s="close">${Q.length?'Descartar':'Cancelar'}</button><button class="btn pri">${Q.length?'Guardar y seguir':'Guardar'}</button></div></form>`,focusId||'shT');
 }
 function readTD(){
   if(!TD||!$('#tf'))return;
@@ -622,8 +636,9 @@ function updTot(){const el=$('#tdTot');if(el)el.textContent=eur(sum([...sh.query
 function openLink(i){
   linkI=i;const l=TD.lines[i];
   openSheet(`<h2>Vincular línea</h2><p class="note" style="margin:-6px 0 10px">En el ticket: <b>${esc(l.name||'—')}</b>${l.price!=null?' · '+eur(l.price):''}</p>
-  <input type="search" id="lkQ" value="${esc(prod(l.pid)?.name||l.name)}" placeholder="Busca o escribe el nombre que quieras" autocomplete="off">
+  <input type="search" id="lkQ" value="${esc(prod(l.pid)?.name||l.pname||cap(l.name))}" placeholder="Busca o escribe el nombre que quieras" autocomplete="off">
   <div class="lkr" id="lkR"></div>
+  <label class="fld" style="margin-top:12px"><span>Sección si lo creas nuevo</span><select id="lkCat">${CATS.map(c=>`<option value="${c[0]}"${c[0]===(l.cat||guess(l.pname||l.name))?' selected':''}>${c[1]}</option>`).join('')}</select></label>
   <div class="acts"><button type="button" class="btn" data-s="lkNone">Dejar sin vincular</button><span class="sp"></span><button type="button" class="btn pri" data-s="lkBack">Volver</button></div>`,'lkQ');
   renderLink();
 }
@@ -634,12 +649,21 @@ function renderLink(){
     .filter(x=>!n||x.sc>0).sort((a,b)=>b.sc-a.sc||b.st-a.st||a.p.name.localeCompare(b.p.name,'es')).slice(0,n?8:60);
   const exact=S.products.some(p=>norm(p.name)===n);
   el.innerHTML=r.map(({p})=>`<button type="button" data-s="lkPick" data-id="${esc(p.id)}"${p.id===TD.lines[linkI]?.pid?' aria-pressed="true"':''}><i class="dot" style="--c:${esc(color(p.store))}"></i><span>${esc(p.name)}</span><small>${esc(CN[p.cat]||'Otros')}</small></button>`).join('')+
-    (q&&!exact?`<button type="button" data-s="lkNew" class="new">+ Crear «${esc(q)}» en el repositorio</button>`:'');
+    (q&&!exact?`<button type="button" data-s="lkNew" class="new">＋ Crear «${esc(q)}» en el repositorio</button>`:'');
 }
 function saveTicket(){
   readTD();
-  const lines=TD.lines.filter(l=>l.price!=null&&(l.name||prod(l.pid))).map(l=>({name:(l.name||prod(l.pid).name).slice(0,80),pid:prod(l.pid)?l.pid:'',qty:l.qty||1,price:r2(l.price)}));
-  if(!lines.length){toast('Añade al menos una línea con importe');return}
+  const keep=TD.lines.filter(l=>l.price!=null&&(l.name||prod(l.pid)));
+  if(!keep.length){toast('Añade al menos una línea con importe');return}
+  const made=new Map();
+  for(const l of keep){
+    if(prod(l.pid)||l.nolink)continue;
+    const nm=(l.pname||cap(l.name)).trim().slice(0,80),k=norm(nm);if(!nm)continue;
+    let p=made.get(k)||S.products.find(x=>norm(x.name)===k);
+    if(!p){p={id:uid(),name:nm,store:TD.store,cat:l.cat||guess(nm),staple:false};S.products.push(p);made.set(k,p)}
+    l.pid=p.id;
+  }
+  const lines=keep.map(l=>({name:(l.name||prod(l.pid).name).slice(0,80),pid:prod(l.pid)?l.pid:'',qty:l.qty||1,price:r2(l.price)}));
   const t={id:TD.id||uid(),store:TD.store,date:TD.date,lines,total:r2(sum(lines.map(l=>l.price)))};
   const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=t;else S.tickets.push(t);
   for(const l of lines){
@@ -649,9 +673,118 @@ function saveTicket(){
     if(!p.store&&t.store)p.store=t.store;
   }
   if(!TD.id&&LB){const d=new Set(lbFor(t.store).map(x=>x.pid));setLB(LB.filter(x=>!d.has(x.pid)))}
-  save('catalog');save('tickets');TD=null;UI.mode='spend';ls('mode','spend');closeSheet();
-  toast(`Ticket guardado: ${eur(t.total)}${LB?` · quedan ${LB.length} productos sin ticket`:''}`);
+  save('catalog');save('tickets');UI.mode='spend';ls('mode','spend');
+  const msg=`Ticket guardado: ${eur(t.total)}${made.size?` · ${made.size} ${made.size===1?'producto nuevo':'productos nuevos'} en el repositorio`:''}`;
+  if(Q.length){TD=Q.shift();openTicket();toast(msg);return}
+  TD=null;closeSheet();toast(msg+(LB?` · quedan ${LB.length} productos sin ticket`:''));
 }
+
+/* ---------- leer la foto del ticket con Claude ---------- */
+const KEY=()=>ls('claude-key')||'';
+let Q=[],busy=null;
+function openKey(after){
+  openSheet(`<h2>Leer tickets con foto</h2>
+  <p class="note" style="margin:-6px 0 10px">La app envía la foto del ticket y la lista de tu repositorio a Claude (la API de Anthropic), que lee cada línea y la vincula con tu producto. Necesita una clave de API tuya: se guarda solo en este dispositivo y nunca se sube a la base de datos. Cada ticket cuesta unos céntimos.</p>
+  <p class="note" style="margin:0 0 12px">Para conseguirla: entra en console.anthropic.com, ve a «API Keys» y pulsa «Create Key». Te conviene poner un límite de gasto mensual en «Limits».</p>
+  <form id="kf"><label class="fld"><span>Clave de API</span><input type="text" id="keyIn" value="" placeholder="${KEY()?'Guardada · pega otra para cambiarla':'sk-ant-…'}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <div class="acts">${KEY()?'<button type="button" class="btn warn" data-s="kDel">Borrar clave</button>':''}<span class="sp"></span><button type="button" class="btn" data-s="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>`,'keyIn');
+  openKey.after=after;
+}
+function pickPrompt(title,msg){
+  openSheet(`<h2>${esc(title)}</h2><p class="note" style="margin:-6px 0 12px">${esc(msg)}</p><div class="acts"><button type="button" class="btn" data-s="close">Más tarde</button><button type="button" class="btn" data-s="tNew">A mano</button><span class="sp"></span>${photoBtn()}</div>`);
+}
+const photoBtn=(label)=>KEY()?`<label class="btn pri" for="tkFile" role="button" tabindex="0">${label||'Foto del ticket'}</label>`:`<button type="button" class="btn pri" data-act="tKey" data-s="tKey">${label||'Foto del ticket'}</button>`;
+const loadImg=f=>(window.createImageBitmap?createImageBitmap(f):Promise.reject()).catch(()=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(f)}));
+const b64=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(blob)});
+async function fileBlocks(f){
+  if(f.type==='application/pdf'){if(f.size>15e6)throw new Error('El PDF es demasiado grande');return [{type:'document',source:{type:'base64',media_type:'application/pdf',data:await b64(f)}}]}
+  const img=await loadImg(f),W=img.width,H=img.height,sc=Math.min(1,1400/W),w=Math.round(W*sc),h=Math.round(H*sc);
+  const SEG=2400,OV=160,n=h<=SEG?1:Math.min(8,Math.ceil((h-OV)/(SEG-OV))),step=n>1?(h-SEG)/(n-1):0,out=[];
+  for(let i=0;i<n;i++){
+    const y=Math.round(i*step),ch=Math.min(SEG,h),c=document.createElement('canvas');c.width=w;c.height=ch;
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,ch);g.drawImage(img,0,y/sc,W,ch/sc,0,0,w,ch);
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+    out.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(blob)}});
+  }
+  return out;
+}
+const TSCHEMA={type:'object',additionalProperties:false,required:['store','date','total','lines'],properties:{
+  store:{type:'string',description:'Nombre del supermercado tal como aparece en el ticket, o vacío'},
+  date:{type:'string',description:'Fecha de la compra en formato AAAA-MM-DD, o vacío si no se ve'},
+  total:{type:'number',description:'Total impreso en el ticket en euros, o 0 si no se ve'},
+  lines:{type:'array',items:{type:'object',additionalProperties:false,required:['text','qty','price','pid','name','cat'],properties:{
+    text:{type:'string',description:'Texto de la línea tal como aparece en el ticket'},
+    qty:{type:'integer',description:'Unidades; 1 si se vende a peso'},
+    price:{type:'number',description:'Importe final de la línea en euros, con sus descuentos ya restados'},
+    pid:{type:'string',description:'id del producto del repositorio que es este mismo producto, o vacío'},
+    name:{type:'string',description:'Nombre claro en español para guardarlo en el repositorio si es nuevo'},
+    cat:{type:'string',enum:CK}}}}}};
+function promptFor(){
+  const cat=S.products.map(p=>`${p.id} | ${p.name} | ${sname(p.store)} | ${p.cat}${p.alias?.length?' | en tickets: '+p.alias.join(' / '):''}`).join('\n');
+  return `Lee este ticket de supermercado (España). Si hay varias imágenes, son trozos seguidos del mismo ticket que se solapan un poco: no repitas las líneas del solape.
+
+Devuelve el súper, la fecha, el total impreso y una entrada por cada producto comprado:
+- text: el texto de la línea tal como aparece.
+- qty: unidades (si pone «2 x 0,79» o «2 YOGUR», son 2). A peso, 1.
+- price: el importe final de la línea en euros. Si debajo hay un descuento o promoción de ese producto, réstalo aquí y no lo pongas como línea aparte.
+- pid: el id del producto de mi repositorio que es el mismo producto, aunque el nombre sea distinto o esté abreviado (p. ej. «PLATANO» puede ser «Bananas», «Q. COTTAGE» es «Queso Cottage»). Si no está claro que sea el mismo, deja pid vacío.
+- name: un nombre claro y corto en español para guardarlo en mi repositorio (p. ej. «Q. COTTAGE» → «Queso cottage»). Si hay pid, usa el nombre de mi repositorio.
+- cat: la sección. Claves: ${CATS.map(c=>c[0]+' ('+c[1]+')').join(', ')}.
+No incluyas totales, subtotales, IVA, forma de pago, cambio ni puntos de fidelidad. Las bolsas sí son una línea.
+
+Mi repositorio (id | nombre | súper | sección | cómo aparece en tickets):
+${cat||'(vacío)'}`;
+}
+async function askClaude(blocks,signal){
+  const {default:Anthropic}=await import('https://esm.sh/@anthropic-ai/sdk');
+  const client=new Anthropic({apiKey:KEY(),dangerouslyAllowBrowser:true});
+  const r=await client.beta.messages.create({
+    model:'claude-opus-5-5',max_tokens:16000,
+    betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+    output_config:{effort:'low',format:{type:'json_schema',schema:TSCHEMA}},
+    messages:[{role:'user',content:[...blocks,{type:'text',text:promptFor()}]}]
+  },{signal});
+  if(r.stop_reason==='refusal')throw new Error('Claude no pudo leer esta imagen');
+  if(r.stop_reason==='max_tokens')throw new Error('El ticket es demasiado largo');
+  const t=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  return JSON.parse(t);
+}
+function storeFor(name){
+  const n=norm(name);if(!n)return '';
+  const s=S.stores.find(s=>{const m=norm(s.name);return m&&(n.includes(m)||m.includes(n))});
+  if(s)return s.id;
+  const w=cap(String(name).trim().split(/[\s,.]+/)[0]||'');
+  return w.length>1?(addStore(w)?.id||''):'';
+}
+function draftFrom(r){
+  const lines=(Array.isArray(r.lines)?r.lines:[]).filter(l=>l&&String(l.text||l.name||'').trim()&&isFinite(+l.price)).map(l=>{
+    const text=String(l.text||l.name).trim().replace(/\s+/g,' ').slice(0,80),n=norm(text);
+    const pid=prod(l.pid)?l.pid:(S.products.find(x=>(x.alias||[]).includes(n)||norm(x.name)===n)?.id||'');
+    return {name:text,pname:String(l.name||'').trim().slice(0,80),cat:CK.includes(l.cat)?l.cat:'',pid,qty:Math.max(1,Math.min(99,parseInt(l.qty,10)||1)),price:r2(+l.price)};
+  });
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')&&r.date<=today()?r.date:today();
+  return {id:null,store:storeFor(r.store),date:d,lines,ptotal:+r.total>0?r2(+r.total):null,photo:true};
+}
+async function readPhotos(files){
+  files=files.filter(f=>/^image\//.test(f.type)||f.type==='application/pdf');
+  if(!files.length){toast('Elige una foto, una captura o un PDF del ticket');return}
+  if(!KEY()){openKey();return}
+  const ac=new AbortController();busy=ac;
+  const n=files.length;let done=0;
+  openSheet(`<h2>Leyendo ${n===1?'el ticket':n+' tickets'}…</h2><p class="note" id="rdSt" style="margin:-6px 0 14px" aria-live="polite">Claude está leyendo las líneas y buscando tus productos. Suele tardar entre 10 y 30 segundos.</p><div class="prog"><div class="tr"><i id="rdBar" style="width:5%"></i></div></div><div class="acts"><span class="sp"></span><button type="button" class="btn" data-s="rdStop">Cancelar</button></div>`);
+  const res=await Promise.allSettled(files.map(f=>fileBlocks(f).then(b=>askClaude(b,ac.signal)).finally(()=>{done++;const b=$('#rdBar');if(b)b.style.width=Math.round(done/n*100)+'%';const s=$('#rdSt');if(s&&n>1)s.textContent=`${done} de ${n} listos…`})));
+  busy=null;if(ac.signal.aborted)return;
+  const ok=res.filter(x=>x.status==='fulfilled').map(x=>draftFrom(x.value)).filter(d=>d.lines.length);
+  const errs=res.filter(x=>x.status==='rejected').map(x=>x.reason);
+  if(errs.length){const e=errs[0],st=e&&e.status;
+    const m=st===401?'La clave de API no es válida':st===429?'Demasiadas peticiones; prueba en un minuto':st===400&&/credit|billing/i.test(e.message||'')?'La cuenta de la API no tiene saldo':e&&e.message&&!st?e.message:'No se pudo leer '+(errs.length===1?'un ticket':errs.length+' tickets');
+    toast(m);if(st===401){openKey();return}}
+  if(!ok.length){if(!errs.length)toast('No encontré productos en la imagen');closeSheet();return}
+  ok.forEach((d,i)=>{d.qn=i+1;d.qof=ok.length});
+  Q=ok.slice(1);TD=ok[0];openTicket();
+}
+document.addEventListener('change',e=>{if(e.target.id==='tkFile'){const f=[...e.target.files];e.target.value='';readPhotos(f)}});
+document.addEventListener('keydown',e=>{const l=e.target.closest&&e.target.closest('label[for=tkFile]');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#tkFile').click()}});
 
 /* vista Gastos */
 function bars(rows,total){
@@ -665,10 +798,10 @@ function priceHist(){
 }
 function spendView(){
   const where=UI.tab==='all'?'':` en ${esc(sname(UI.tab))}`;
-  let h=LB?`<div class="banner"><p><b>${LB.length} ${LB.length===1?'producto comprado':'productos comprados'} sin ticket.</b> Añádelo para guardar precios.</p><button type="button" class="btn pri" data-act="tNew">Añadir ticket</button><button type="button" class="ib x" data-act="tLater" aria-label="Descartar aviso">×</button></div>`:'';
-  h+=`<div class="tools"><button type="button" class="btn${LB?'':' pri'}" data-act="tNew">+ Añadir ticket</button></div>`;
+  let h=LB?`<div class="banner"><p><b>${LB.length} ${LB.length===1?'producto comprado':'productos comprados'} sin ticket.</b> Añádelo para guardar precios.</p>${photoBtn()}<button type="button" class="ib x" data-act="tLater" aria-label="Descartar aviso">×</button></div>`:'';
+  h+=`<div class="tools">${LB?'':photoBtn()}<button type="button" class="btn" data-act="tNew">+ A mano</button>${KEY()?'<button type="button" class="btn" data-act="tKey">Clave de Claude</button>':''}</div>`;
   const all=S.tickets.filter(t=>UI.tab==='all'||t.store===UI.tab);
-  if(!all.length)return h+`<div class="empty"><h2>Aún no hay tickets${where}</h2><p>Después de cada compra, añade el ticket: pega el texto o escribe los importes. Así guardas precios, tienes el histórico y ves en qué se va el dinero.</p></div>`;
+  if(!all.length)return h+`<div class="empty"><h2>Aún no hay tickets${where}</h2><p>Después de cada compra, haz una foto del ticket (o elige la captura o el PDF): Claude lee las líneas y las vincula con tus productos. También puedes pegar el texto o escribirlo a mano. Así guardas precios, tienes el histórico y ves en qué se va el dinero.</p></div>`;
   const per=PERS.some(p=>p[0]===UI.per)?UI.per:'90',since=per==='all'?'':daysAgo(+per);
   h+=`<div class="per" role="group" aria-label="Periodo">${PERS.map(([k,n])=>`<button type="button" data-act="per" data-per="${k}" aria-pressed="${per===k}">${n}</button>`).join('')}</div>`;
   const ts=all.filter(t=>!since||t.date>=since).sort((a,b)=>b.date.localeCompare(a.date));

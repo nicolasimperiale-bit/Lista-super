@@ -10,7 +10,7 @@ Contexto para seguir iterando en esta app con Claude.
 
 ## Arquitectura
 
-- **Un solo archivo** `index.html`: CSS en `<style>`, JS en un `<script>` dentro de un bloque `{ }`. Sin build ni dependencias, salvo Google Fonts (Archivo + Inter).
+- **Un solo archivo** `index.html`: CSS en `<style>`, JS en un `<script>` dentro de un bloque `{ }`. Sin build ni dependencias, salvo Google Fonts (Archivo + Inter) y, solo al leer una foto, el SDK `@anthropic-ai/sdk` desde esm.sh.
 - Estado en memoria `S = { stores, products, list, tickets }`:
   - `stores[]`: `{ id, name, color, order[] }`
   - `products[]`: `{ id, name, store, cat, staple, price?, priceAt?, alias?[] }` (este es el «repositorio»). `price` es el último precio por unidad sacado de un ticket, y `alias` guarda cómo aparece en los tickets (normalizado), para vincularlo solo la próxima vez.
@@ -18,6 +18,9 @@ Contexto para seguir iterando en esta app con Claude.
   - `tickets[]`: `{ id, store, date:'AAAA-MM-DD', total, lines:[{ name, pid, qty, price }] }`. `price` es el importe de la línea y `pid` puede estar vacío (línea sin vincular).
 - Estado de UI `UI = { tab, mode, per, q, loaded }`. `tab` es `'all'` o el id de un súper; `mode` es `list`, `repo`, `shop` o `spend` (Gastos); `per` es el periodo de Gastos (`30`, `90`, `365` o `all`). Se recuerdan en `localStorage`.
 - Tickets: «Terminar compra» guarda lo comprado en `localStorage['super-bought']` (`LB`, por dispositivo) y ofrece añadir el ticket, que se rellena con esos productos. `parseTicket()` lee texto pegado (Mercadona, Lidl, Aldi: cantidad delante, precio unitario y total, líneas de peso en kg, «2 x 0,79» y descuentos). `match()` vincula cada línea por alias o por palabras en común. Al guardar se actualizan `price`, `priceAt` y `alias` del producto.
+- Foto del ticket: `readPhotos()` acepta varias fotos o PDF a la vez (uno por súper). Cada imagen se reduce a 1400 px de ancho y, si es muy larga, se parte en trozos de 2400 px que se solapan. Se envía a `claude-opus-5-5` (effort `low`, salida `json_schema` con `TSCHEMA`) junto con el repositorio (`id | nombre | súper | sección | alias`), y Claude devuelve el súper, la fecha, el total y las líneas con `pid`, un nombre limpio y la sección. Cada ticket es un borrador en la cola `Q` («Ticket 1 de 2»). Si el súper no existe, se crea.
+- La clave de API se guarda solo en `localStorage['super-claude-key']`, nunca en Firestore. Se llama desde el navegador con `dangerouslyAllowBrowser`.
+- Al guardar un ticket, las líneas sin vincular se crean como productos nuevos en el repositorio (con su súper y su sección), salvo las marcadas como «sin vincular» (`nolink`), que solo cuentan como gasto.
 - `render()` vuelve a pintar las pestañas y la vista activa, y conserva el foco y el texto del input.
 - Eventos: delegación en `document`, con `data-act` en la vista principal y `data-s` en los paneles (sheets).
 - Persistencia:
@@ -37,5 +40,4 @@ Contexto para seguir iterando en esta app con Claude.
 
 - Cantidad o unidad por defecto en el producto (p. ej. «x2», «800 g»).
 - Exportar o importar el repositorio y los tickets (JSON) desde la propia app.
-- Leer el ticket desde una foto (OCR). Hoy se pega el texto (Texto en vivo del iPhone o ticket digital).
 - Si `app/tickets` se acerca a 1 MB (unos 400 tickets), partirlo por año.
