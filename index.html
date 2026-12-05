@@ -290,6 +290,7 @@ function render(){
   v.innerHTML=UI.mode==='repo'?repoView():UI.mode==='shop'?shopView():UI.mode==='spend'?spendView():listView();
   if(aid){const el=document.getElementById(aid);if(el&&el!==document.activeElement){el.focus();if(av!=null&&'value' in el){el.value=av;try{el.setSelectionRange(as,as)}catch(e){}}}}
   if(aid==='qaIn')renderSug();
+  if(!impChecked)setTimeout(checkImportLink,0);
 }
 function onboard(){
   return `<section class="empty"><h2>Empieza por tus supermercados</h2><p>Añade los súpers a los que vas. Cada uno tendrá su pestaña, y la pestaña «Todos» te muestra la lista entera.</p>
@@ -430,6 +431,7 @@ document.addEventListener('click',e=>{
     case 'tNew':newDraft(UI.tab);break;
     case 'tOpen':{const t=S.tickets.find(x=>x.id===b.dataset.tid);if(t){TD=clone(t);TD.lines.forEach(l=>{if(!prod(l.pid)){l.pid='';l.nolink=true}});openTicket()}}break;
     case 'tKey':openKey();break;
+    case 'tImp':openImport();break;
     case 'tLater':setLB(null);render();toast('Aviso descartado');break;
     case 'aisles':openAisles(UI.tab);break;
     case 'addStore':{addStore(b.dataset.name);render();openStores()}break;
@@ -524,6 +526,7 @@ sh.addEventListener('change',e=>{
 sh.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='tf'){saveTicket();return}
+  if(e.target.id==='impF'){importTickets($('#impTx').value);return}
   if(e.target.id==='kf'){const v=$('#keyIn').value.trim();if(!v){if(KEY())closeSheet();else $('#keyIn').focus();return}
     if(!/^sk-ant-/.test(v)){toast('La clave empieza por «sk-ant-»');return}
     ls('claude-key',v);pickPrompt('Clave guardada','Ya puedes hacer una foto del ticket, elegir una captura o el PDF del ticket digital. Puedes elegir varios a la vez, uno por súper.');return}
@@ -622,7 +625,7 @@ function lineHtml(l,i){
 function openTicket(focusId){
   const t=TD;
   const tot=sum(t.lines.map(l=>l.price)),diff=t.ptotal?r2(t.ptotal-tot):0;
-  openSheet(`<h2 id="shT" tabindex="-1">${t.id?'Editar ticket':t.qof>1?`Ticket ${t.qn} de ${t.qof}`:'Nuevo ticket'}</h2>${t.photo?`<p class="note" style="margin:-6px 0 10px">Leído de la foto. Revisa los importes y los vínculos antes de guardar.</p>`:''}<form id="tf" novalidate>
+  openSheet(`<h2 id="shT" tabindex="-1">${t.id?'Editar ticket':t.qof>1?`Ticket ${t.qn} de ${t.qof}`:'Nuevo ticket'}</h2>${t.photo?`<p class="note" style="margin:-6px 0 10px">Leído del ticket. Revisa los importes y los vínculos antes de guardar.</p>`:''}<form id="tf" novalidate>
   <div class="two"><label class="fld"><span>Súper</span><select id="tfStore">${S.stores.map(s=>`<option value="${esc(s.id)}"${s.id===t.store?' selected':''}>${esc(s.name)}</option>`).join('')}<option value=""${t.store?'':' selected'}>Otro súper</option></select></label>
   <label class="fld"><span>Fecha</span><input type="date" id="tfDate" value="${esc(t.date)}" max="${today()}"></label></div>
   ${t.id||t.photo?'':`<div class="tools">${photoBtn('Leer una foto')}</div>`}
@@ -796,6 +799,30 @@ async function readPhotos(files){
   ok.forEach((d,i)=>{d.qn=i+1;d.qof=ok.length});
   Q=ok.slice(1);TD=ok[0];openTicket();
 }
+function openImport(){
+  openSheet(`<h2>Pegar tickets de Claude</h2>
+  <p class="note" style="margin:-6px 0 10px">Sin clave de API: manda las fotos de los tickets a Claude en el chat y pídele «el código para pegar en la lista del súper». Pega aquí lo que te devuelva. Puede traer varios tickets.</p>
+  <form id="impF"><textarea id="impTx" placeholder='{"tickets":[{"store":"Mercadona","date":"2026-12-05","total":40.4,"lines":[…]}]}' autocapitalize="off" spellcheck="false"></textarea>
+  <div class="acts"><span class="sp"></span><button type="button" class="btn" data-s="close">Cancelar</button><button class="btn pri">Revisar</button></div></form>`,'impTx');
+}
+function importTickets(txt){
+  let v;try{const t=String(txt).replace(/```(json)?/g,''),i=t.search(/[\[{]/);v=JSON.parse(t.slice(i,Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'))+1))}catch(e){toast('El código no se puede leer: cópialo entero');return}
+  const arr=Array.isArray(v)?v:Array.isArray(v?.tickets)?v.tickets:v?.lines?[v]:[];
+  const ds=arr.filter(x=>x&&typeof x==='object').map(draftFrom).filter(d=>d.lines.length);
+  if(!ds.length){toast('No encontré tickets en el código');return}
+  ds.forEach((d,i)=>{d.photo=true;d.qn=i+1;d.qof=ds.length});
+  Q=ds.slice(1);TD=ds[0];openTicket();
+}
+let impChecked=false;
+function checkImportLink(){
+  if(impChecked||!UI.loaded||UI.needLogin)return;impChecked=true;
+  const u=new URLSearchParams(location.search).get('importar');if(!u)return;
+  history.replaceState(null,'',location.pathname);
+  if(!/^tickets\/[\w.-]+\.json$/.test(u)){toast('Enlace de importación no válido');return}
+  const go=()=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const d=JSON.parse(ls('imported')||'[]');if(!d.includes(u))ls('imported',JSON.stringify([...d,u].slice(-50)));UI.mode='spend';ls('mode','spend');render();importTickets(t)}).catch(()=>toast('No se pudo cargar '+u));
+  let done=[];try{done=JSON.parse(ls('imported')||'[]')}catch(e){}
+  if(done.includes(u))toast('Estos tickets ya los importaste','Importar igual',go);else go();
+}
 document.addEventListener('change',e=>{if(e.target.id==='tkFile'){const f=[...e.target.files];e.target.value='';readPhotos(f)}});
 document.addEventListener('keydown',e=>{const l=e.target.closest&&e.target.closest('label[for=tkFile]');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#tkFile').click()}});
 
@@ -812,7 +839,7 @@ function priceHist(){
 function spendView(){
   const where=UI.tab==='all'?'':` en ${esc(sname(UI.tab))}`;
   let h=LB?`<div class="banner"><p><b>${LB.length} ${LB.length===1?'producto comprado':'productos comprados'} sin ticket.</b> Añádelo para guardar precios.</p>${photoBtn()}<button type="button" class="ib x" data-act="tLater" aria-label="Descartar aviso">×</button></div>`:'';
-  h+=`<div class="tools">${LB?'':photoBtn()}<button type="button" class="btn" data-act="tNew">+ A mano</button>${KEY()?'<button type="button" class="btn" data-act="tKey">Clave de Claude</button>':''}</div>`;
+  h+=`<div class="tools">${LB?'':photoBtn()}<button type="button" class="btn" data-act="tNew">+ A mano</button><button type="button" class="btn" data-act="tImp">Pegar de Claude</button>${KEY()?'<button type="button" class="btn" data-act="tKey">Clave de Claude</button>':''}</div>`;
   const all=S.tickets.filter(t=>UI.tab==='all'||t.store===UI.tab);
   if(!all.length)return h+`<div class="empty"><h2>Aún no hay tickets${where}</h2><p>Después de cada compra, haz una foto del ticket (o elige la captura o el PDF): Claude lee las líneas y las vincula con tus productos. También puedes pegar el texto o escribirlo a mano. Así guardas precios, tienes el histórico y ves en qué se va el dinero.</p></div>`;
   const per=PERS.some(p=>p[0]===UI.per)?UI.per:'90',since=per==='all'?'':daysAgo(+per);
