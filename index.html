@@ -777,7 +777,7 @@ function storeFor(name){
 function draftFrom(r){
   const lines=(Array.isArray(r.lines)?r.lines:[]).filter(l=>l&&String(l.text||l.name||'').trim()&&isFinite(+l.price)).map(l=>{
     const text=String(l.text||l.name).trim().replace(/\s+/g,' ').slice(0,80),n=norm(text);
-    const pid=prod(l.pid)?l.pid:(S.products.find(x=>(x.alias||[]).includes(n)||norm(x.name)===n)?.id||'');
+    const nn=norm(l.name),pid=prod(l.pid)?l.pid:(S.products.find(x=>(x.alias||[]).includes(n)||norm(x.name)===n||(nn&&norm(x.name)===nn))?.id||'');
     return {name:text,pname:String(l.name||'').trim().slice(0,80),cat:CK.includes(l.cat)?l.cat:'',pid,qty:Math.max(1,Math.min(99,parseInt(l.qty,10)||1)),price:r2(+l.price)};
   });
   const d=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')&&r.date<=today()?r.date:today();
@@ -816,7 +816,7 @@ function importTickets(txt){
   Q=ds.slice(1);TD=ds[0];openTicket();
 }
 /* tickets que Claude deja en el repo (tickets/index.json) */
-const APPV='2026-12-06a';
+const APPV='2026-12-11a';
 let impChecked=false,PEND=[],IMPF=null;
 const imported=()=>{try{return JSON.parse(ls('imported')||'[]')}catch(e){return []}};
 function loadTicketFile(u){
